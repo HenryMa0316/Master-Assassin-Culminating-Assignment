@@ -35,7 +35,7 @@
             - `visualPos = lerp(visualPos, nextQueuePixelPos, 0.3)`.
             - `player.shape.setCenter(visualPos)`.
     - Kill Trigger:
-        - IF distance(`player.visual_pos`, `enemy.pos`) < KILLTTHRESHOLD:
+        - IF distance(`player.visualPos`, `enemy.pos`) < KILLTTHRESHOLD:
             → Eliminate enemy; deduct energy; stop tracking.
 
 ## 3. Enemy State Machine
@@ -74,11 +74,11 @@
 - **Energy Regeneration**:
     - Gain +1 energy point every fixed interval.
     - Cap at MAX_ENERGY (100 points = full bar).
-    - UI: Blue bar width = `(current_energy / MAX_ENERGY) * max_width`.
+    - UI: Blue bar width = `(currentEnergy / MAXENERGY) * max_width`.
 - **Skill 1: Stealth (Cost: 60 Energy)**
     - IF current_energy >= 60 AND player clicks stealth button:
         - Deduct 60 energy immediately.
-        - Set `is_stealthed = True` for 5 seconds.
+        - Set `isStealthed = True` for 5 seconds.
         - Ignore all enemy vision checks during the duration.
 - **Skill 2: Ranged Attack (Cost: 30 Energy)**
     - IF current_energy >= 30 AND player clicks a valid target within 3-tile Manhattan distance:
@@ -93,7 +93,7 @@
 ## 5. Main Game Loop (State Machine)
 ```text
 WHILE game_is_running:
-    GET mouse_click AND key_press
+    GET mouseClick AND keyPress
     
     IF state == MENU:
         HANDLE Play/Quit button clicks
