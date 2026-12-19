@@ -17,7 +17,7 @@
         2. Run `bfsFindPath(currentPos, targetPos, gridData)`.
         3. Visualize the path with semi-transparent gray highlights.
         4. Push the entire path into `player.pathQueue`.
-        5. In the update loop: Pop next coordinate; move logically; interpolate visually via Lerp.
+        5. In the update loop: Pop the next coordinate; move logically; interpolate visually via Lerp.
 - **2: Predictive Dynamic Tracking (Clicking Enemy)**
     - Trigger: Mouse click on an enemy tile.
     - Initialization:
