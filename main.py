@@ -46,13 +46,15 @@ def generate_map():
       for c in range(1, GRID_SIZE-1):
         if newGraph[r][c] == 0:
           neighborsHaveRoad = any(0 <= r + dr < GRID_SIZE and 0 <= c + dc < GRID_SIZE and newGraph[r + dr][c + dc] == 1 for dr, dc in checks)
-          if neighborsHaveRoad and random.random() <= noiseWALLChance:
-            newGraph[r][c] = 1
-          elif neighborsHaveRoad and random.random() <= noiseGrassChance:
-            newGraph[r][c] = 2
+          if neighborsHaveRoad:
+            rand = random.random()
+            if rand < noiseWallChance:
+              newGraph[r][c] = 1
+            elif rand < noiseWallChance + noiseGrassChance:
+              newGraph[r][c] = 2
         elif newGraph[r][c] == 1:
           neighborsHaveNonRoad = any(0 <= r + dr < GRID_SIZE and 0 <= c + dc < GRID_SIZE and newGraph[r + dr][c + dc] != 1 for dr, dc in checks)
-          if neighborsHaveWall and random.random() <= noiseHoleChance:
+          if neighborsHaveNonRoad and random.random() <= noiseHoleChance:
             newGraph[r][c] = 0
     
           
