@@ -16,6 +16,7 @@ MARGIN = 1
 WIN_SIZE = TILE_SIZE * GRID_SIZE
 checks = [(0, 1), (1, 0), (-1, 0), (0, -1)]
 COLOR_MAP = {0: "black", 1: "#808080", 2: "#2E8B57"}
+STEPS_PER_TILE = 10
 
 # Map
 def _bsp_split(graph, anchors, r, c, w, h, depth):
@@ -142,8 +143,9 @@ class Player:
     self.r = r
     self.c = c
     self.win = win
-    centerX, centerY = c * TILE_SIZE + TILE_SIZE // 2, r * TILE_SIZE + TILE_SIZE // 2
-    self.object = Circle(Point(centerX, centerY), TILE_SIZE // 2)
+    self.px = c * TILE_SIZE + TILE_SIZE // 2
+    self.py = r * TILE_SIZE + TILE_SIZE // 2
+    self.object = Circle(Point(self.px, self.py), TILE_SIZE // 2)
     self.object.setFill("red"); self.object.draw(win)
     self.targetRect = None
   def static_target_movement(self, targetR, targetC, graph):
@@ -153,12 +155,20 @@ class Player:
     tx, ty = targetC * TILE_SIZE, targetR * TILE_SIZE
     self.targetRect = Rectangle(Point(tx, ty), Point(tx + TILE_SIZE, ty + TILE_SIZE))
     self.targetRect.setFill("blue"); self.targetRect.draw(self.win)
-    for (nx, ny) in path:
-      dx = (nx - self.c) * TILE_SIZE
-      dy = (ny - self.r) * TILE_SIZE
-      self.object.move(dx, dy)
-      self.r, self.c = ny, nx
-      time.sleep(0.08)
+    for (nr, nc) in path:
+      targetPX = nc * TILE_SIZE + TILE_SIZE // 2
+      targetPY = nr * TILE_SIZE + TILE_SIZE // 2
+      totalDX = targetPX - self.px
+      totalDY = targetPY - self.py
+      stepDX = totalDX / 10
+      stepDY = totalDY / 10
+      for _ in range(STEPS_PER_TILE):
+        self.object.move(stepDX, stepDY)
+        self.px += stepDX
+        self.py += stepDY
+        time.sleep(0.01)
+      self.px, self.py = targetPX, targetPY
+      self.r, self.c = nr, nc
 
 def render_map(graph, spawn):
   win = GraphWin("Culminating Assignment", WIN_SIZE, WIN_SIZE)
