@@ -3,6 +3,7 @@ from collections import deque
 import math
 import random
 import tkinter
+import time
 
 # Constants
 TILE_SIZE = 40
@@ -123,6 +124,42 @@ def generate_map():
   player_spawn = find_player_spawn(newGraph)
   return (newGraph, player_spawn)
 
+def bfs_path(graph, start, end):
+  queue = deque([(start, [start])])
+  visited = {start}
+  while queue:
+    (r, c), path = queue.popleft()
+    if (r, c) == end: return path[1:]
+    for dr, dc in checks:
+      nr, nc = r + dr, c + dc
+      if 0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE and graph[nr][nc] != 0 and (nr, nc) not in visited:
+        visited.add((nr, nc))
+        queue.append(((nr, nc), path + [(nr, nc)]))
+  return None
+  
+class Player:
+  def __init__(self, r, c, win):
+    self.r = r
+    self.c = c
+    self.win = win
+    centerX, centerY = c * TILE_SIZE + TILE_SIZE // 2, r * TILE_SIZE + TILE_SIZE // 2
+    self.object = Circle(Point(centerX, centerY), TILE_SIZE // 2)
+    self.object.setFill("red"); self.object.draw(win)
+    self.targetRect = None
+  def static_target_movement(self, targetR, targetC, graph):
+    path = bfs_path(graph, (self.r, self.c), (targetR, targetC))
+    if not path: return
+    if self.targetRect: self.targetRect.undraw()
+    tx, ty = targetC * TILE_SIZE, targetR * TILE_SIZE
+    self.targetRect = Rectangle(Point(tx, ty), Point(tx + TILE_SIZE, ty + TILE_SIZE))
+    self.targetRect.setFill("blue"); self.targetRect.draw(self.win)
+    for (nx, ny) in path:
+      dx = (nx - self.c) * TILE_SIZE
+      dy = (ny - self.r) * TILE_SIZE
+      self.object.move(dx, dy)
+      self.r, self.c = ny, nx
+      time.sleep(0.08)
+
 def render_map(graph, spawn):
   win = GraphWin("Culminating Assignment", WIN_SIZE, WIN_SIZE)
   for r in range(GRID_SIZE):
@@ -134,13 +171,17 @@ def render_map(graph, spawn):
       rect = Rectangle(Point(x1, y1), Point(x2, y2))
       rect.setFill(color); rect.draw(win)
   pr, pc = spawn
-  centerX, centerY = pc * TILE_SIZE + TILE_SIZE // 2, pr * TILE_SIZE + TILE_SIZE // 2
-  player = Circle(Point(centerX, centerY), TILE_SIZE // 2)
-  player.setFill("red"); player.draw(win)
+  player = Player(pr, pc, win)
   return win, player
-  
+
 graph, pos = generate_map()
-render_map(graph, pos)
-    
-      
+win, player = render_map(graph, pos)
+while True:
+      click = win.checkMouse()
+      if click:
+          tc = int(click.getX() // TILE_SIZE)
+          tr = int(click.getY() // TILE_SIZE)
+          if 0 <= tr < GRID_SIZE and 0 <= tc < GRID_SIZE:
+              if graph[tr][tc] != 0:
+                  player.static_target_movement(tr, tc, graph)
     
