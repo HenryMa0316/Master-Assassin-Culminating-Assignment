@@ -82,7 +82,7 @@ def generate_map():
     newGraph[GRID_SIZE-1][i] = 0
     newGraph[i][0] = 0
     newGraph[i][GRID_SIZE-1] = 0
-          
+  return newGraph
       
     
       
