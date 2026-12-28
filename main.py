@@ -16,7 +16,7 @@ MARGIN = 1
 WIN_SIZE = TILE_SIZE * GRID_SIZE
 checks = [(0, 1), (1, 0), (-1, 0), (0, -1)]
 COLOR_MAP = {0: "black", 1: "#808080", 2: "#2E8B57"}
-STEPS_PER_TILE = 10
+SPEED = 2
 
 # Map
 def _bsp_split(graph, anchors, r, c, w, h, depth):
@@ -158,15 +158,25 @@ class Player:
     for (nr, nc) in path:
       targetPX = nc * TILE_SIZE + TILE_SIZE // 2
       targetPY = nr * TILE_SIZE + TILE_SIZE // 2
-      totalDX = targetPX - self.px
-      totalDY = targetPY - self.py
-      stepDX = totalDX / 10
-      stepDY = totalDY / 10
-      for _ in range(STEPS_PER_TILE):
-        self.object.move(stepDX, stepDY)
-        self.px += stepDX
-        self.py += stepDY
+      while True:
+        dx = targetPX - self.px
+        dy = targetPY - self.py
+        if abs(dx) < 1 and abs(dy) < 1:
+          break
+        dist = math.sqrt(dx**2 + dy**2)
+        if dx == 0:
+          move = SPEED if dy > 0 else -SPEED
+          self.object.move(0, move)
+          self.py += move
+        elif dy == 0:
+          move = SPEED if dx > 0 else -SPEED
+          self.object.move(move, 0)
+          self.px += move
         time.sleep(0.01)
+      curCenter = self.object.getCenter()
+      fixX = targetPX - curCenter.getX()
+      fixY = targetPY - curCenter.getY()
+      self.object.move(fixX, fixY)
       self.px, self.py = targetPX, targetPY
       self.r, self.c = nr, nc
 
