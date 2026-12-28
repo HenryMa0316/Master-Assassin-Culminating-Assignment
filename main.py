@@ -56,6 +56,9 @@ def generate_map():
           neighborsHaveNonRoad = any(0 <= r + dr < GRID_SIZE and 0 <= c + dc < GRID_SIZE and newGraph[r + dr][c + dc] != 1 for dr, dc in checks)
           if neighborsHaveNonRoad and random.random() <= noiseHoleChance:
             newGraph[r][c] = 0
+    centerR = GRID_SIZE // 2
+    centerC = GRID_SIZE // 2
+    roomAnchors.sort(key = lambda p: math.atan2(p[0] - centerR, p[1] - centerC))
     
           
       
