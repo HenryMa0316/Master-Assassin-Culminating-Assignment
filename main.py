@@ -65,7 +65,7 @@ def generate_map():
     r2, c2 = roomAnchors[(i + 1) % numAnchors]
     if random.random() < 0.5:
       step = 1 if c2 > c1 else -1
-      for cc in range(c1, c2 + step， step):
+      for cc in range(c1, c2 + step, step):
         newGraph[r1][cc] = 1
       step = 1 if r2 > r1 else -1
       for rr in range(r1, r2 + step, step):
