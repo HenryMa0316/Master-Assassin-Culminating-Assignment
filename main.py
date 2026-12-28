@@ -4,6 +4,7 @@ import math
 import random
 import tkinter
 import time
+import tkinter
 
 # Constants
 TILE_SIZE = 40
@@ -180,6 +181,37 @@ class Player:
       self.px, self.py = targetPX, targetPY
       self.r, self.c = nr, nc
 
+def on_mouse_moving(win, graph):
+  global lastPos, hover
+  hover = Rectangle(Point(-9999, -9999), Point(-9999 + TILE_SIZE, -9999 + TILE_SIZE))
+  hover.setFill("light blue"); hover.draw(win)
+  lastPos = None
+  canvas = None
+  for widget in win.master.winfo_children():
+    if isinstance(widget, tk.Canvas):
+      canvas = widget
+      break
+  if not canvas:
+    return
+  def on_motion(event):
+    global lastPos
+    c = int(event.x // TILE_SIZE)
+    r = int(event.y // TILE_SIZE)
+    if not (0 <= r < GRID_SIZE and 0 <= c < GRID_SIZE and graph[r][c] != 0):
+      if lastPos:
+        hover.move(-9999, -9999)
+        lastPos = None
+      return
+    cur = (r, c)
+    if cur == lastPos:
+      return
+    px, py = c * TILE_SIZE, r * TILE_SIZE
+    curX, curY = hover.getP1().getX(), hover.getP1().getY()
+    dx, dy = px - curX, py - curY
+    hover.move(dx, dy)
+    lastPos = cur
+  canvas.bind('<Motion>', on_motion)
+
 def render_map(graph, spawn):
   win = GraphWin("Culminating Assignment", WIN_SIZE, WIN_SIZE)
   for r in range(GRID_SIZE):
@@ -192,6 +224,7 @@ def render_map(graph, spawn):
       rect.setFill(color); rect.draw(win)
   pr, pc = spawn
   player = Player(pr, pc, win)
+  on_mouse_moving(win, graph)
   return win, player
 
 graph, pos = generate_map()
