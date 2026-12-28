@@ -13,8 +13,8 @@ noiseHoleChance = 0.15
 noiseGrassChance = 0.35
 MARGIN = 1
 WIN_SIZE = TILE_SIZE * GRID_SIZE
-win = GraphWin("Culminating Assignment", WIN_SIZE, WIN_SIZE)
 checks = [(0, 1), (1, 0), (-1, 0), (0, -1)]
+COLOR_MAP = {0: "black", 1: "#808080", 2: "#2E8B57"}
 
 # Map
 def _bsp_split(graph, anchors, r, c, w, h, depth):
@@ -122,7 +122,25 @@ def generate_map():
     newGraph[i][0] = newGraph[i][GRID_SIZE-1] = 0
   player_spawn = find_player_spawn(newGraph)
   return (newGraph, player_spawn)
-      
+
+def render_map(graph, spawn):
+  win = GraphWin("Culminating Assignment", WIN_SIZE, WIN_SIZE)
+  for r in range(GRID_SIZE):
+    for c in range(GRID_SIZE):
+      tileType = graph[r][c]
+      color = COLOR_MAP[tileType]
+      x1, y1 =  c * TILE_SIZE, r * TILE_SIZE
+      x2, y2 =  x1 + TILE_SIZE, y1 + TILE_SIZE
+      rect = Rectangle(Point(x1, y1), Point(x2, y2))
+      rect.setFill(color); rect.draw(win)
+  pr, pc = spawn
+  centerX, centerY = pc * TILE_SIZE + TILE_SIZE // 2, pr * TILE_SIZE + TILE_SIZE // 2
+  player = Circle(Point(centerX, centerY), TILE_SIZE // 2)
+  player.setFill("red"); player.draw(win)
+  return win, player
+  
+graph, pos = generate_map()
+render_map(graph, pos)
     
       
     
