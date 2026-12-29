@@ -149,68 +149,79 @@ class Player:
     self.object = Circle(Point(self.px, self.py), TILE_SIZE // 2)
     self.object.setFill("red"); self.object.draw(win)
     self.targetRect = None
-  def static_target_movement(self, targetR, targetC, graph):
+    self.path = []
+    self.stepIndex = 0
+  def static_target_path(self, targetR, targetC, graph):
     path = bfs_path(graph, (self.r, self.c), (targetR, targetC))
     if not path: return
+    self.path = path
+    self.stepIndex = 0
     if self.targetRect: self.targetRect.undraw()
     tx, ty = targetC * TILE_SIZE, targetR * TILE_SIZE
     self.targetRect = Rectangle(Point(tx, ty), Point(tx + TILE_SIZE, ty + TILE_SIZE))
     self.targetRect.setFill("blue"); self.targetRect.draw(self.win)
-    for (nr, nc) in path:
-      targetPX = nc * TILE_SIZE + TILE_SIZE // 2
-      targetPY = nr * TILE_SIZE + TILE_SIZE // 2
-      while True:
-        dx = targetPX - self.px
-        dy = targetPY - self.py
-        if abs(dx) < 1 and abs(dy) < 1:
-          break
-        dist = math.sqrt(dx**2 + dy**2)
-        if dx == 0:
-          move = SPEED if dy > 0 else -SPEED
-          self.object.move(0, move)
-          self.py += move
-        elif dy == 0:
-          move = SPEED if dx > 0 else -SPEED
-          self.object.move(move, 0)
-          self.px += move
-        time.sleep(0.01)
+  def movement(self):
+    if not self.path or self.stepIndex >= len(self.path):
+      if self.targetRect:
+        self.targetRect.undraw()
+        self.targetRect = None
+      return
+    nr, nc = self.path[self.stepIndex]
+    targetPX = nc * TILE_SIZE + TILE_SIZE // 2
+    targetPY = nr * TILE_SIZE + TILE_SIZE // 2
+    dx = targetPX - self.px
+    dy = targetPY - self.py
+    if abs(dx) > 1 or abs(dy) > 1:
+      if dx == 0:
+        move = SPEED if dy > 0 else -SPEED
+        self.object.move(0, move)
+        self.py += move
+      elif dy == 0:
+        move = SPEED if dx > 0 else -SPEED
+        self.object.move(move, 0)
+        self.px += move
+    else:
+      self.object.undraw()
+      self.object.draw(win)
       curCenter = self.object.getCenter()
       fixX = targetPX - curCenter.getX()
       fixY = targetPY - curCenter.getY()
       self.object.move(fixX, fixY)
       self.px, self.py = targetPX, targetPY
       self.r, self.c = nr, nc
+      self.stepIndex += 1
 
-def on_mouse_moving(win, graph):
-  global lastPos, hover
-  hover = Rectangle(Point(-9999, -9999), Point(-9999 + TILE_SIZE, -9999 + TILE_SIZE))
-  hover.setFill("light blue"); hover.draw(win)
-  lastPos = None
-  canvas = None
-  for widget in win.master.winfo_children():
-    if isinstance(widget, tk.Canvas):
-      canvas = widget
-      break
-  if not canvas:
-    return
-  def on_motion(event):
-    global lastPos
+class Hover:
+  def __init__(self, win, graph):
+    self.win = win
+    self.graph = graph
+    self.lastPos = None
+    self.hover = Rectangle(Point(-9999, -9999), Point(-9999 + TILE_SIZE, -9999 + TILE_SIZE))
+    self.hover.setFill("light blue"); self.hover.draw(win)
+    canvas = None
+    for widget in win.master.winfo_children():
+      if isinstance(widget, tkinter.Canvas):
+        canvas = widget
+        break
+    if not canvas:
+        return
+    canvas.bind('<Motion>', self.on_mouse_moving)
+  def on_mouse_moving(self, event):
     c = int(event.x // TILE_SIZE)
     r = int(event.y // TILE_SIZE)
-    if not (0 <= r < GRID_SIZE and 0 <= c < GRID_SIZE and graph[r][c] != 0):
-      if lastPos:
-        hover.move(-9999, -9999)
-        lastPos = None
+    if not (0 <= r < GRID_SIZE and 0 <= c < GRID_SIZE and self.graph[r][c] != 0):
+      if self.lastPos:
+        self.hover.move(-9999, -9999)
+        self.lastPos = None
       return
     cur = (r, c)
-    if cur == lastPos:
+    if cur == self.lastPos:
       return
     px, py = c * TILE_SIZE, r * TILE_SIZE
-    curX, curY = hover.getP1().getX(), hover.getP1().getY()
+    curX, curY = self.hover.getP1().getX(), self.hover.getP1().getY()
     dx, dy = px - curX, py - curY
-    hover.move(dx, dy)
-    lastPos = cur
-  canvas.bind('<Motion>', on_motion)
+    self.hover.move(dx, dy)
+    self.lastPos = cur
 
 def render_map(graph, spawn):
   win = GraphWin("Culminating Assignment", WIN_SIZE, WIN_SIZE)
@@ -224,17 +235,19 @@ def render_map(graph, spawn):
       rect.setFill(color); rect.draw(win)
   pr, pc = spawn
   player = Player(pr, pc, win)
-  on_mouse_moving(win, graph)
+  hoverManager = Hover(win, graph)
   return win, player
 
 graph, pos = generate_map()
 win, player = render_map(graph, pos)
 while True:
-      click = win.checkMouse()
-      if click:
-          tc = int(click.getX() // TILE_SIZE)
-          tr = int(click.getY() // TILE_SIZE)
-          if 0 <= tr < GRID_SIZE and 0 <= tc < GRID_SIZE:
-              if graph[tr][tc] != 0:
-                  player.static_target_movement(tr, tc, graph)
+  click = win.checkMouse()
+  if click:
+    tc = int(click.getX() // TILE_SIZE)
+    tr = int(click.getY() // TILE_SIZE)
+    if 0 <= tr < GRID_SIZE and 0 <= tc < GRID_SIZE:
+        if graph[tr][tc] != 0:
+            player.static_target_path(tr, tc, graph)
+  player.movement()
+  time.sleep(0.01)
     
