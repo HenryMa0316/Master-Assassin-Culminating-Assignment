@@ -144,6 +144,7 @@ class Player:
     self.r = r
     self.c = c
     self.win = win
+    self.graph = graph
     self.px = c * TILE_SIZE + TILE_SIZE // 2
     self.py = r * TILE_SIZE + TILE_SIZE // 2
     self.object = Circle(Point(self.px, self.py), TILE_SIZE // 2)
@@ -151,8 +152,8 @@ class Player:
     self.targetRect = None
     self.path = []
     self.stepIndex = 0
-  def static_target_path(self, targetR, targetC, graph):
-    path = bfs_path(graph, (self.r, self.c), (targetR, targetC))
+  def static_target_path(self, targetR, targetC):
+    path = bfs_path(self.graph, (self.r, self.c), (targetR, targetC))
     if not path: return
     self.path = path
     self.stepIndex = 0
@@ -190,6 +191,97 @@ class Player:
       self.px, self.py = targetPX, targetPY
       self.r, self.c = nr, nc
       self.stepIndex += 1
+
+class Enemy:
+  def __init__(self, r, c, win, graph, difficulty):
+    self.r = r
+    self.c = c
+    self.win = win
+    self.graph = graph
+    self.px = c * TILE_SIZE + TILE_SIZE // 2
+    self.py = r * TILE_SIZE + TILE_SIZE // 2
+    self.object = Circle(Point(self.px, self.py), TILE_SIZE // 2)
+    self.object.setFill("yellow"); self.object.draw(win)
+    self.targetRect = None
+    self.path = []
+    self.stepIndex = 0
+    self.speed = 1.5
+    self.state = "patrol"
+    self.facing = 2
+    self.prevR, self.prevC = r, c
+    self.alertLevel = 0
+    self.difficulty = difficulty
+    self.patrolPoint = [(r, c), (GRID_SIZE - 3, GRID_SIZE - 3)]
+    self.curPatrolIdx = 0
+    if difficulty = "easy":
+      self.speed = 1
+      self.maxAlert = 100
+    else:
+      self.speed = 1.8
+      self.maxAlert = 60
+  def update_facing(self):
+    if self.r < self.prevR: self.facing = 0
+    elif self.r > self.prevR: self.facing = 2
+    elif self.c < self.prevC: self.facing = 3
+    elif self.c > self.prevC: self.facing = 1
+    self.prevR, self.prevC = self.r, self.c
+  def in_vision_cone(self, player):
+    dr = player.r - self.r
+    dc = player.c - self.c
+    if abs(dr) > 5 or abs(dc) > 5: return False
+    if self.facing = 0:
+      if dr > 0: return
+      if abs(dc) > 2 and dr > -3: return False
+    elif self.facing = 2:
+      if dr < 0: return
+      if abs(dc) > 2 and dr < 3: return False
+    elif self.facing = 3:
+      if dc > 0: return
+      if abs(dr) > 2 and dc > -3: return False
+    elif self.facing = 1:
+      if dr < 0: return
+      if abs(dr) > 2 and dc < 3: return False
+    steps = max(abs(dr), abs(dc))
+    if steps == 0: return True
+    for i in range(1, steps):
+      checkR = int(self.r + dr * (i / steps))
+      checkC = int(self.c + dc * (i / steps))
+      if self.graph[checkR][checkC] == 0: return False
+    return True
+  def update_ai(self, player):
+    self.update_facing()
+    if self.in_vision_cone(player):
+      self.alertLevel += 5
+    else:
+      self.alertLevel -= 2
+    self.alertLevel = max(0, min(100, self.alertLevel))
+    if self.alertLevel >= self.maxAlert:
+      self.state = "chase"
+      self.object.setFill("red")
+    elif sel.alertLevel > 50:
+      self.object.setFill("yellow")
+    else:
+      self.state = "patrol"
+      self.object.setFill("blue")
+    if self.state = "chase":
+      if not self.path or self.stepIndex >= len(self.path):
+        self.set_new_target(player.r, player.c)
+      else:
+        if not self.path or self.stepIndex >= len(self.path):
+          self.curPatrolIdx = 1 - self.curPatrolIdx
+          target = self.patrolPoint[self.curPatrolIdx]
+          self.set_new_target(target[0], target[1])
+  def set_new_target(self, targetR, targetC):
+    path = bfs_path(self.graph, (self.r, self.c), (targetR, targetC))
+    if path:
+      self.path = path
+      self.stepIndex = 0
+  def patrol(self, anchors):
+    if not self.path or self.stepIndex >= len(self.path):
+      if anchors:
+        nextAnchor = random.choice(anchors)
+        self.set_new_target(nextAnchor[0], nextAnchor[1])
+  def
 
 class Hover:
   def __init__(self, win, graph):
