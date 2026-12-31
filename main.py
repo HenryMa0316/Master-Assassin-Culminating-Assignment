@@ -5,6 +5,7 @@ import random
 import tkinter
 import time
 import tkinter
+import heapq
 
 # Constants
 TILE_SIZE = 40
@@ -137,6 +138,22 @@ def bfs_path(graph, start, end):
       if 0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE and graph[nr][nc] != 0 and (nr, nc) not in visited:
         visited.add((nr, nc))
         queue.append(((nr, nc), path + [(nr, nc)]))
+  return None
+
+def a_star_path(graph, start, end):
+  queue = [(0, start, [start])]
+  visited = {start}
+  while queue:
+    f, (r, c), path = heapq.heappop(queue)
+    if (r, c) == end:
+      return path[1:]
+    for dr, dc in checks:
+      nr, nc = r + dr, c + dc
+      if 0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE and graph[nr][nc] != 0 and (nr, nc) not in visited:
+        visited.add((nr, nc))
+        g = len(path)
+        h = abs(nr - end[0]) + abs(nc - end[1])
+        heapq.heappush(queue, (g + h, (nr, nc), path + [(nr, nc)]))
   return None
 
 def find_reachable_point(graph, start):
