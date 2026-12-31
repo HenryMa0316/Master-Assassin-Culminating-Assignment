@@ -138,7 +138,21 @@ def bfs_path(graph, start, end):
         visited.add((nr, nc))
         queue.append(((nr, nc), path + [(nr, nc)]))
   return None
-  
+
+def find_reachable_point(graph, start):
+  candidates = []
+  for r in range(1, GRID_SIZE - 1):
+    for c in range(1, GRID_SIZE - 1):
+      if graph[r][c] != 0:
+        candidates.append((r, c))
+  random.shuffle(candidates)
+  for point in candidates:
+    if point == start:
+      continue
+    if bfs_path(graph, point, start):
+      return point
+  return start
+
 class Player:
   def __init__(self, r, c, win):
     self.r = r
@@ -147,41 +161,47 @@ class Player:
     self.graph = graph
     self.px = c * TILE_SIZE + TILE_SIZE // 2
     self.py = r * TILE_SIZE + TILE_SIZE // 2
-    self.object = Circle(Point(self.px, self.py), TILE_SIZE // 2)
+    self.object = Circle(Point(self.px, self.py), TILE_SIZE // 3)
     self.object.setFill("red"); self.object.draw(win)
     self.targetRect = None
     self.path = []
     self.stepIndex = 0
+    self.pendingTarget = None
   def static_target_path(self, targetR, targetC):
-    path = bfs_path(self.graph, (self.r, self.c), (targetR, targetC))
-    if not path: return
-    self.path = path
-    self.stepIndex = 0
+    self.pendingTarget = (targetR, targetC)
     if self.targetRect: self.targetRect.undraw()
     tx, ty = targetC * TILE_SIZE, targetR * TILE_SIZE
     self.targetRect = Rectangle(Point(tx, ty), Point(tx + TILE_SIZE, ty + TILE_SIZE))
     self.targetRect.setFill("blue"); self.targetRect.draw(self.win)
+  def _start_new_path(self):
+    tr, tc = self.pendingTarget
+    self.pendingTarget = None
+    path = bfs_path(self.graph, (self.r, self.c), (tr, tc))
+    if path:
+      self.path = path
+      self.stepIndex = 0
+    else:
+      if self.targetRect: self.targetRect.undraw(); self.targetRect = None
   def movement(self):
     if not self.path or self.stepIndex >= len(self.path):
-      if self.targetRect:
-        self.targetRect.undraw()
-        self.targetRect = None
+      if self.pendingTarget:
+        tr, tc = self.pendingTarget
+        self.pendingTarget = None
+        path = bfs_path(self.graph, (self.r, self.c), (tr, tc))
+        if path:
+          self.path = path
+          self.stepIndex = 0
+        else:
+          if self.targetRect:
+            self.targetRect.undraw()
+            self.targetRect = None
       return
     nr, nc = self.path[self.stepIndex]
     targetPX = nc * TILE_SIZE + TILE_SIZE // 2
     targetPY = nr * TILE_SIZE + TILE_SIZE // 2
     dx = targetPX - self.px
     dy = targetPY - self.py
-    if abs(dx) > 1 or abs(dy) > 1:
-      if dx == 0:
-        move = SPEED if dy > 0 else -SPEED
-        self.object.move(0, move)
-        self.py += move
-      elif dy == 0:
-        move = SPEED if dx > 0 else -SPEED
-        self.object.move(move, 0)
-        self.px += move
-    else:
+    if abs(dx) < 1 and abs(dy) < 1:
       self.object.undraw()
       self.object.draw(win)
       curCenter = self.object.getCenter()
@@ -191,6 +211,19 @@ class Player:
       self.px, self.py = targetPX, targetPY
       self.r, self.c = nr, nc
       self.stepIndex += 1
+      if self.pendingTarget:
+        self._start_new_path()
+    else:
+      if abs(dx) >= 1:
+        moveDist = min(abs(dx), SPEED)
+        move = moveDist if dx > 0 else -moveDist
+        self.object.move(move, 0)
+        self.px += move
+      elif abs(dy) >= 1:
+        moveDist = min(abs(dy), SPEED)
+        move = moveDist if dy > 0 else -moveDist
+        self.object.move(0, move)
+        self.py += move
 
 class Enemy:
   def __init__(self, r, c, win, graph, difficulty):
@@ -200,8 +233,8 @@ class Enemy:
     self.graph = graph
     self.px = c * TILE_SIZE + TILE_SIZE // 2
     self.py = r * TILE_SIZE + TILE_SIZE // 2
-    self.object = Circle(Point(self.px, self.py), TILE_SIZE // 2)
-    self.object.setFill("yellow"); self.object.draw(win)
+    self.object = Circle(Point(self.px, self.py), TILE_SIZE // 3)
+    self.object.setFill("#00008B"); self.object.draw(win)
     self.targetRect = None
     self.path = []
     self.stepIndex = 0
@@ -211,45 +244,95 @@ class Enemy:
     self.prevR, self.prevC = r, c
     self.alertLevel = 0
     self.difficulty = difficulty
-    self.patrolPoint = [(r, c), (GRID_SIZE - 3, GRID_SIZE - 3)]
+    pointA = (r, c)
+    pointB = self._find_safe_patrol_point(pointA)
+    self.patrolPoint = [pointA, pointB]
     self.curPatrolIdx = 0
-    if difficulty = "easy":
+    self.visionCone = []
+    self.lastR = None
+    self.lastC = None
+    self.lastFacing = None
+    self.lastConeColor = None
+    if difficulty == "easy":
       self.speed = 1
       self.maxAlert = 100
     else:
       self.speed = 1.8
       self.maxAlert = 60
+    self.set_new_target(pointB[0], pointB[1])
+    self.visionOffsets = {
+        0: [(-1, 0), (-2, 0), (-3, 0), (-1, 1), (-1, -1)],
+        2: [(1, 0), (2, 0), (3, 0), (1, -1), (1, 1)],
+        3: [(0, -1), (0, -2), (0, -3), (-1, -1), (1, -1)], 
+        1: [(0, 1), (0, 2), (0, 3), (-1, 1), (1, 1)]
+    }
+  def _find_safe_patrol_point(self, start):
+    candidates = []
+    for r in range(1, GRID_SIZE - 1):
+      for c in range(1, GRID_SIZE - 1):
+        if self.graph[r][c] != 0:
+          candidates.append((r, c))
+    random.shuffle(candidates)
+    for p in candidates:
+      if p == start: continue
+      if bfs_path(self.graph, start, p):
+        return p
+    return start
   def update_facing(self):
     if self.r < self.prevR: self.facing = 0
     elif self.r > self.prevR: self.facing = 2
     elif self.c < self.prevC: self.facing = 3
     elif self.c > self.prevC: self.facing = 1
     self.prevR, self.prevC = self.r, self.c
+  def is_visible(self, dr, dc):
+    steps = max(abs(dr), abs(dc))
+    if steps == 0: return True
+    for i in range(1, steps + 1):
+      checkR = int(self.r + dr * (i / steps))
+      checkC = int(self.c + dc * (i / steps))
+      if not (0 <= checkR < GRID_SIZE and 0 <= checkC < GRID_SIZE):
+        return False
+      if self.graph[checkR][checkC] == 0:
+        return False
+    return True
+  def draw_vision_cone(self):
+    if self.maxAlert <= self.alertLevel:
+        coneColor = "#FF6666"
+    elif self.alertLevel > 50:
+        coneColor = "#FFFF99"
+    else:
+        coneColor = "green"
+    if (self.lastR == self.r and self.lastC == self.c and
+        self.lastFacing == self.facing and self.lastConeColor == coneColor):
+      return
+    self.lastR = self.r
+    self.lastC = self.c
+    self.lastFacing = self.facing
+    self.lastConeColor = coneColor
+    for shape in self.visionCone:
+      shape.undraw()
+    self.visionCone = []
+    offsets = self.visionOffsets[self.facing]
+    for dr, dc in offsets:
+      if self.is_visible(dr, dc):
+        tr, tc = self.r + dr, self.c + dc
+        if 0 <= tr < GRID_SIZE and 0 <= tc < GRID_SIZE and self.graph[tr][tc] != 0:
+          x1 = tc * TILE_SIZE
+          y1 = tr * TILE_SIZE
+          rect = Rectangle(Point(x1, y1), Point(x1 + TILE_SIZE, y1 + TILE_SIZE))
+          rect.setFill(coneColor); rect.draw(self.win)
+          self.visionCone.append(rect)
+    self.object.undraw()
+    self.object.draw(self.win)
   def in_vision_cone(self, player):
     dr = player.r - self.r
     dc = player.c - self.c
-    if abs(dr) > 5 or abs(dc) > 5: return False
-    if self.facing = 0:
-      if dr > 0: return
-      if abs(dc) > 2 and dr > -3: return False
-    elif self.facing = 2:
-      if dr < 0: return
-      if abs(dc) > 2 and dr < 3: return False
-    elif self.facing = 3:
-      if dc > 0: return
-      if abs(dr) > 2 and dc > -3: return False
-    elif self.facing = 1:
-      if dr < 0: return
-      if abs(dr) > 2 and dc < 3: return False
-    steps = max(abs(dr), abs(dc))
-    if steps == 0: return True
-    for i in range(1, steps):
-      checkR = int(self.r + dr * (i / steps))
-      checkC = int(self.c + dc * (i / steps))
-      if self.graph[checkR][checkC] == 0: return False
-    return True
+    validOffsets = self.visionOffsets[self.facing]
+    if (dr, dc) not in validOffsets: return False
+    return self.is_visible(dr, dc)
   def update_ai(self, player):
     self.update_facing()
+    self.draw_vision_cone()
     if self.in_vision_cone(player):
       self.alertLevel += 5
     else:
@@ -257,31 +340,49 @@ class Enemy:
     self.alertLevel = max(0, min(100, self.alertLevel))
     if self.alertLevel >= self.maxAlert:
       self.state = "chase"
-      self.object.setFill("red")
-    elif sel.alertLevel > 50:
-      self.object.setFill("yellow")
-    else:
+    elif self.state == "chase" and self.alertLevel < 50:
       self.state = "patrol"
-      self.object.setFill("blue")
-    if self.state = "chase":
+      self.path = []
+    if self.state == "chase":
       if not self.path or self.stepIndex >= len(self.path):
         self.set_new_target(player.r, player.c)
-      else:
-        if not self.path or self.stepIndex >= len(self.path):
-          self.curPatrolIdx = 1 - self.curPatrolIdx
-          target = self.patrolPoint[self.curPatrolIdx]
-          self.set_new_target(target[0], target[1])
+    else:
+      if not self.path or self.stepIndex >= len(self.path):
+        self.curPatrolIdx = 1 - self.curPatrolIdx
+        target = self.patrolPoint[self.curPatrolIdx]
+        self.set_new_target(target[0], target[1])
   def set_new_target(self, targetR, targetC):
     path = bfs_path(self.graph, (self.r, self.c), (targetR, targetC))
     if path:
       self.path = path
       self.stepIndex = 0
-  def patrol(self, anchors):
-    if not self.path or self.stepIndex >= len(self.path):
-      if anchors:
-        nextAnchor = random.choice(anchors)
-        self.set_new_target(nextAnchor[0], nextAnchor[1])
-  def
+  def movement(self):
+    if not self.path or self.stepIndex >= len(self.path): return
+    nr, nc = self.path[self.stepIndex]
+    targetPX = nc * TILE_SIZE + TILE_SIZE // 2
+    targetPY = nr * TILE_SIZE + TILE_SIZE // 2
+    dx = targetPX - self.px
+    dy = targetPY - self.py
+    if abs(dx) < 1 and abs(dy) < 1:
+      self.object.undraw()
+      self.object.draw(self.win)
+      curCenter = self.object.getCenter()
+      self.object.move(targetPX - curCenter.getX(), targetPY - curCenter.getY())
+      self.r, self.c = nr, nc
+      self.update_facing()
+      self.px, self.py = targetPX, targetPY
+      self.stepIndex += 1
+    else:
+      if abs(dx) >= 1:
+        moveDist = min(abs(dx), self.speed)
+        move = moveDist if dx > 0 else -moveDist
+        self.object.move(move, 0)
+        self.px += move
+      elif abs(dy) >= 1:
+        moveDist = min(abs(dy), self.speed)
+        move = moveDist if dy > 0 else -moveDist
+        self.object.move(0, move)
+        self.py += move
 
 class Hover:
   def __init__(self, win, graph):
@@ -327,11 +428,12 @@ def render_map(graph, spawn):
       rect.setFill(color); rect.draw(win)
   pr, pc = spawn
   player = Player(pr, pc, win)
+  enemy = Enemy(GRID_SIZE - 3, GRID_SIZE - 3, win, graph, difficulty = "easy")
   hoverManager = Hover(win, graph)
-  return win, player
+  return win, player, enemy
 
 graph, pos = generate_map()
-win, player = render_map(graph, pos)
+win, player, enemy = render_map(graph, pos)
 while True:
   click = win.checkMouse()
   if click:
@@ -339,7 +441,13 @@ while True:
     tr = int(click.getY() // TILE_SIZE)
     if 0 <= tr < GRID_SIZE and 0 <= tc < GRID_SIZE:
         if graph[tr][tc] != 0:
-            player.static_target_path(tr, tc, graph)
+            player.static_target_path(tr, tc)
   player.movement()
+  enemy.update_ai(player)
+  enemy.movement()
+  dist = math.sqrt((player.r - enemy.r)**2 + (player.c - enemy.c)**2)
+  if dist < 1:
+    print("You are caught")
+    break
   time.sleep(0.01)
     
